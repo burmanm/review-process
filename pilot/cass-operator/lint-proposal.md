@@ -27,9 +27,11 @@ Already enabled and worth keeping: `nonamedreturns`, `ginkgolinter` (focus and s
 
 Stale generated files are already caught in CI: `operatorBuildAndDeploy.yml` fails when `make manifests generate` leaves a diff.
 
-## Additions from the reconcile audit
+## Custom rules (ruleguard)
 
 From [review-process#2](https://github.com/burmanm/review-process/issues/2): a `go func` literal in reconcile code that refers to `rc.Ctx` or the `ctx` parameter of `Reconcile` is an error. The reconcile context is cancelled when `Reconcile` returns, so the goroutine's work stops silently. No existing linter covers this, so it runs through `gocritic`'s `ruleguard` checker, or a small `go/analysis` pass if ruleguard can't express it. It ships with the fix for k8ssandra/cass-operator#1006.
+
+A `return` of a `reconcile.Result` (or `ctrl.Result`) composite literal that sets `RequeueAfter` or `Requeue`, together with an error that isn't the literal `nil`, is an error (shared guidelines §1.14). controller-runtime ignores the result when the error is non-nil, so the intended delay never happens. This also runs through `ruleguard`. It only sees literals. A result held in a variable or built by a helper (`ReconcileResult.Output()`) stays a review check. As a runtime backstop, the envtest suites can fail when the manager logs controller-runtime's "returned both a result ... and a non-nil error" warning. That covers every path the tests reach, whatever form the result takes.
 
 ## Rollout
 
